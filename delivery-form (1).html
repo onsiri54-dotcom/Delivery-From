@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ระบบรายงานการจัดส่ง</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap');
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --blue:#1A3A5C;--road:#2E3F50;--orange:#E07B2A;--steel:#4A6278;
+      --mist:#EEF2F6;--white:#fff;--ok:#2D7D46;--ok-bg:#EBF5EE;
+      --fail:#B83232;--fail-bg:#FDEAEA;--border:#C8D4DE;--lbl:#5A7080;--txt:#1E2D3A;
+    }
+    body{font-family:'Sarabun',sans-serif;background:var(--mist);min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px 48px}
+    .card{background:var(--white);width:100%;max-width:580px;border-radius:6px;box-shadow:0 2px 20px rgba(26,58,92,.12);overflow:hidden}
+
+    /* header */
+    .hdr{background:var(--blue);padding:20px 24px;display:flex;align-items:center;gap:12px}
+    .hdr-icon{width:42px;height:42px;background:var(--orange);border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .hdr-title{font-size:17px;font-weight:700;color:#fff}
+    .hdr-sub{font-size:12px;color:rgba(255,255,255,.55);margin-top:2px}
+    .mode-badge{margin-left:auto;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.04em}
+    .mode-badge.admin{background:var(--orange);color:#fff}
+    .mode-badge.driver{background:var(--ok);color:#fff}
+
+    /* tabs */
+    .tabs{display:flex;background:var(--road)}
+    .tab{flex:1;padding:10px 6px;background:transparent;border:none;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;color:rgba(255,255,255,.5);cursor:pointer;border-bottom:3px solid transparent;transition:.15s}
+    .tab.active{color:#fff;border-bottom-color:var(--orange)}
+    .stripe{height:4px;background:repeating-linear-gradient(90deg,var(--orange) 0,var(--orange) 18px,transparent 18px,transparent 24px)}
+
+    /* pages */
+    .page{display:none}.page.active{display:block}
+
+    /* body */
+    .body{padding:22px 24px 0}
+    .sec-lbl{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--steel);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+    .fg{display:grid;gap:14px;margin-bottom:20px}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .field{display:flex;flex-direction:column;gap:4px}
+    label{font-size:13px;font-weight:600;color:var(--lbl)}
+    .req{color:var(--orange);margin-left:2px}
+    input[type=text],input[type=date],input[type=number],select,textarea{
+      font-family:'Sarabun',sans-serif;font-size:15px;color:var(--txt);background:var(--white);
+      border:1.5px solid var(--border);border-radius:3px;padding:9px 12px;outline:none;
+      transition:border-color .15s,box-shadow .15s;width:100%}
+    input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,58,92,.10)}
+    textarea{resize:vertical;min-height:68px;line-height:1.5}
+    .pfx-wrap{position:relative;display:flex;align-items:center}
+    .pfx{position:absolute;left:12px;font-size:15px;font-weight:600;color:var(--steel);pointer-events:none}
+    .pfx-wrap input{padding-left:28px}
+    .divider{height:1px;background:var(--border);margin:4px 0 20px}
+
+    /* route builder (admin) */
+    .route-card{background:var(--mist);border-radius:4px;padding:14px;margin-bottom:10px;position:relative}
+    .route-card .rc-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+    .rc-num{width:24px;height:24px;background:var(--blue);color:#fff;border-radius:50%;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .rc-plate{font-size:14px;font-weight:700;color:var(--txt)}
+    .rc-del{margin-left:auto;background:none;border:none;color:var(--fail);font-size:18px;cursor:pointer;line-height:1}
+    .shop-list{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+    .shop-item{display:flex;align-items:center;gap:6px;background:var(--white);border-radius:3px;padding:6px 10px}
+    .shop-item span{flex:1;font-size:13px;color:var(--txt)}
+    .shop-del{background:none;border:none;color:var(--fail);cursor:pointer;font-size:14px}
+    .shop-add-row{display:flex;gap:6px}
+    .shop-add-row input{flex:1;font-size:14px;padding:7px 10px}
+    .btn-sm{padding:7px 12px;background:var(--blue);border:none;border-radius:3px;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;color:#fff;cursor:pointer;white-space:nowrap}
+    .btn-sm:hover{background:var(--road)}
+    .btn-add-route{width:100%;padding:10px;background:transparent;border:2px dashed var(--border);border-radius:4px;font-family:'Sarabun',sans-serif;font-size:14px;font-weight:600;color:var(--steel);cursor:pointer;transition:.12s;margin-bottom:20px}
+    .btn-add-route:hover{border-color:var(--blue);color:var(--blue);background:rgba(26,58,92,.03)}
+
+    /* driver form — shop rows */
+    .shop-row{background:var(--mist);border-radius:4px;padding:14px;margin-bottom:10px;border-left:4px solid var(--border);transition:border-color .2s}
+    .shop-row.done-ok{border-left-color:var(--ok)}
+    .shop-row.done-fail{border-left-color:var(--fail)}
+    .sr-name{font-size:15px;font-weight:700;color:var(--txt);margin-bottom:10px}
+    .sr-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+    .sr-opt input[type=radio]{position:absolute;opacity:0;width:0;height:0}
+    .sr-opt{position:relative}
+    .sr-btn{display:flex;align-items:center;gap:7px;padding:9px 12px;border:2px solid var(--border);border-radius:3px;cursor:pointer;transition:.15s;user-select:none}
+    .sr-btn .dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:.15s}
+    .sr-btn .dot::after{content:'';width:7px;height:7px;border-radius:50%;background:transparent;transition:.15s}
+    .sr-btn .lbl{font-size:13px;font-weight:600}
+    .sr-opt.ok input:checked+.sr-btn{border-color:var(--ok);background:var(--ok-bg)}
+    .sr-opt.ok input:checked+.sr-btn .dot{border-color:var(--ok);background:var(--ok)}
+    .sr-opt.ok input:checked+.sr-btn .dot::after{background:#fff}
+    .sr-opt.ok .sr-btn .lbl{color:var(--ok)}
+    .sr-opt.fail input:checked+.sr-btn{border-color:var(--fail);background:var(--fail-bg)}
+    .sr-opt.fail input:checked+.sr-btn .dot{border-color:var(--fail);background:var(--fail)}
+    .sr-opt.fail input:checked+.sr-btn .dot::after{background:#fff}
+    .sr-opt.fail .sr-btn .lbl{color:var(--fail)}
+    .sr-extra{display:none;gap:10px;flex-direction:column}
+    .sr-extra.show{display:flex}
+    .fail-reasons{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+    .chip{padding:5px 11px;border:1.5px solid #F0B4B4;border-radius:20px;font-size:12px;font-weight:600;color:var(--fail);cursor:pointer;transition:.12s;user-select:none}
+    .chip input{display:none}
+    .chip.on{background:var(--fail-bg);border-color:var(--fail)}
+
+    /* footer */
+    .footer{padding:18px 24px 24px;display:flex;gap:10px}
+    .btn-clear{flex:0 0 auto;padding:10px 16px;background:transparent;border:1.5px solid var(--border);border-radius:3px;font-family:'Sarabun',sans-serif;font-size:14px;font-weight:600;color:var(--steel);cursor:pointer;transition:.12s}
+    .btn-clear:hover{background:var(--mist);border-color:var(--steel)}
+    .btn-save{flex:1;padding:11px 18px;background:var(--blue);border:none;border-radius:3px;font-family:'Sarabun',sans-serif;font-size:15px;font-weight:700;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:.12s}
+    .btn-save:hover{background:var(--road)}
+    .btn-save:disabled{opacity:.6;cursor:not-allowed}
+
+    /* manage page */
+    .mng{padding:22px 24px}
+    .mng-sec{margin-bottom:26px}
+    .mng-title{font-size:13px;font-weight:700;color:var(--blue);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+    .item-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+    .item-row{display:flex;align-items:center;gap:8px;background:var(--mist);border-radius:3px;padding:8px 12px}
+    .item-row span{flex:1;font-size:14px;color:var(--txt)}
+    .btn-del{width:28px;height:28px;background:transparent;border:none;color:var(--fail);font-size:15px;cursor:pointer;border-radius:3px;transition:.12s;display:flex;align-items:center;justify-content:center}
+    .btn-del:hover{background:var(--fail-bg)}
+    .add-row{display:flex;gap:8px}
+    .add-row input{flex:1}
+    .btn-add{padding:9px 16px;background:var(--blue);border:none;border-radius:3px;font-family:'Sarabun',sans-serif;font-size:14px;font-weight:600;color:#fff;cursor:pointer;white-space:nowrap}
+    .btn-add:hover{background:var(--road)}
+    .empty{font-size:13px;color:var(--lbl);text-align:center;padding:10px 0}
+
+    /* modal */
+    .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center}
+    .overlay.show{display:flex}
+    .modal{background:#fff;border-radius:6px;padding:26px 26px 22px;width:100%;max-width:310px;margin:16px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.18)}
+    .modal-icon{width:46px;height:46px;background:var(--mist);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+    .modal-title{font-size:16px;font-weight:700;color:var(--txt);margin-bottom:3px}
+    .modal-sub{font-size:13px;color:var(--lbl);margin-bottom:16px}
+    .pw-wrap{position:relative;margin-bottom:6px}
+    .pw-wrap input{width:100%;padding:10px 38px 10px 13px;font-family:'Sarabun',sans-serif;font-size:15px;border:1.5px solid var(--border);border-radius:3px;outline:none}
+    .pw-wrap input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,58,92,.10)}
+    .pw-wrap input.err{border-color:var(--fail)}
+    .eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:15px;color:var(--lbl)}
+    .pw-err{font-size:12px;color:var(--fail);min-height:16px;margin:5px 0 10px}
+    .btn-ok{width:100%;padding:11px;background:var(--blue);border:none;border-radius:3px;font-family:'Sarabun',sans-serif;font-size:15px;font-weight:700;color:#fff;cursor:pointer}
+    .btn-ok:hover{background:var(--road)}
+    .btn-cancel{width:100%;padding:9px;margin-top:7px;background:transparent;border:1.5px solid var(--border);border-radius:3px;font-family:'Sarabun',sans-serif;font-size:14px;font-weight:600;color:var(--steel);cursor:pointer}
+    .btn-cancel:hover{background:var(--mist)}
+
+    /* toast */
+    .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--road);color:#fff;padding:11px 20px;border-radius:4px;font-size:14px;font-weight:600;pointer-events:none;opacity:0;transition:transform .3s,opacity .3s;white-space:nowrap;z-index:999}
+    .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+    .no-route{text-align:center;padding:28px 16px;color:var(--lbl);font-size:14px}
+
+    @media(max-width:420px){
+      .body,.mng{padding:18px 16px 0}
+      .footer{padding:14px 16px 20px}
+      .row2{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <rect x="1" y="7" width="13" height="11" rx="1" fill="white"/>
+        <path d="M14 10h5l3 4v3h-8V10z" fill="white"/>
+        <circle cx="5.5" cy="18.5" r="2" fill="#1A3A5C" stroke="white" stroke-width="1"/>
+        <circle cx="17.5" cy="18.5" r="2" fill="#1A3A5C" stroke="white" stroke-width="1"/>
+      </svg>
+    </div>
+    <div>
+      <div class="hdr-title">ระบบรายงานการจัดส่ง</div>
+      <div class="hdr-sub" id="hdr-sub">กรุณาเลือกโหมดการใช้งาน</div>
+    </div>
+    <span class="mode-badge" id="mode-badge" style="display:none"></span>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" id="tab-driver" onclick="switchTab('driver')">🚚 คนขับรถ</button>
+    <button class="tab" id="tab-admin" onclick="switchTab('admin')">📋 แอดมิน</button>
+    <button class="tab" id="tab-manage" onclick="switchTab('manage')">⚙️ จัดการข้อมูล</button>
+  </div>
+  <div class="stripe"></div>
+
+  <!-- ═══ PAGE: DRIVER ═══ -->
+  <div id="page-driver" class="page active">
+    <div class="body">
+      <div class="sec-lbl">ข้อมูลการขับรถ</div>
+      <div class="fg">
+        <div class="row2">
+          <div class="field">
+            <label for="d-date">วันที่จัดส่ง <span class="req">*</span></label>
+            <input type="date" id="d-date"/>
+          </div>
+          <div class="field">
+            <label for="d-plate">ทะเบียนรถ <span class="req">*</span></label>
+            <select id="d-plate" onchange="loadRoute()">
+              <option value="">-- เลือกทะเบียน --</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="d-driver">พนักงานขับรถ <span class="req">*</span></label>
+          <select id="d-driver">
+            <option value="">-- เลือกพนักงาน --</option>
+          </select>
+        </div>
+      </div>
+      <div class="divider"></div>
+
+      <!-- shop list -->
+      <div id="shop-container">
+        <div class="no-route">เลือกทะเบียนรถเพื่อดูรายการร้านที่ต้องส่งวันนี้</div>
+      </div>
+
+      <div class="divider" id="mile-divider" style="display:none"></div>
+      <div id="mile-section" style="display:none">
+        <div class="sec-lbl">เลขไมล์ & ยอดรวม</div>
+        <div class="fg">
+          <div class="row2">
+            <div class="field">
+              <label for="d-odo">เลขไมล์สิ้นสุด (กม.) <span class="req">*</span></label>
+              <input type="number" id="d-odo" placeholder="123456" min="0"/>
+            </div>
+            <div class="field">
+              <label>ยอดรวมทั้งหมด</label>
+              <div class="pfx-wrap">
+                <span class="pfx">฿</span>
+                <input type="text" id="d-total" readonly style="background:var(--mist);color:var(--steel)"/>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <button class="btn-clear" onclick="clearDriver()">ล้างข้อมูล</button>
+      <button class="btn-save" id="btn-driver-save" onclick="submitDriver()">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 8.5L6 12.5L14 4" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        บันทึกรายงาน
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ PAGE: ADMIN ═══ -->
+  <div id="page-admin" class="page">
+    <div class="body">
+      <div class="sec-lbl">กำหนดเส้นทางวันนี้</div>
+      <div class="fg">
+        <div class="field">
+          <label for="a-date">วันที่ <span class="req">*</span></label>
+          <input type="date" id="a-date"/>
+        </div>
+      </div>
+
+      <div id="route-builder"></div>
+      <button class="btn-add-route" onclick="addRouteCard()">+ เพิ่มรถ / เส้นทาง</button>
+    </div>
+    <div class="footer">
+      <button class="btn-clear" onclick="clearAdmin()">ล้างทั้งหมด</button>
+      <button class="btn-save" onclick="saveRoutes()">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 8.5L6 12.5L14 4" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        บันทึกเส้นทาง
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ PAGE: MANAGE ═══ -->
+  <div id="page-manage" class="page">
+    <div class="mng">
+      <div class="mng-sec">
+        <div class="mng-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="7" width="13" height="11" rx="1"/><path d="M14 10h5l3 4v3h-8V10z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg>
+          ทะเบียนรถ
+        </div>
+        <div class="item-list" id="plate-list"></div>
+        <div class="add-row">
+          <input type="text" id="new-plate" placeholder="เช่น กข-1234"/>
+          <button class="btn-add" onclick="addPlate()">+ เพิ่ม</button>
+        </div>
+      </div>
+      <div class="mng-sec">
+        <div class="mng-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          พนักงานขับรถ
+        </div>
+        <div class="item-list" id="driver-list"></div>
+        <div class="add-row">
+          <input type="text" id="new-driver" placeholder="ชื่อ-นามสกุล"/>
+          <button class="btn-add" onclick="addDriver()">+ เพิ่ม</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /card -->
+
+<!-- PASSWORD MODAL -->
+<div class="overlay" id="pw-modal">
+  <div class="modal">
+    <div class="modal-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A6278" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <div class="modal-title" id="pw-title">ยืนยันตัวตน</div>
+    <div class="modal-sub" id="pw-sub">กรุณากรอกรหัสผ่าน</div>
+    <div class="pw-wrap">
+      <input type="password" id="pw-input" placeholder="รหัสผ่าน" onkeydown="if(event.key==='Enter')confirmPw()"/>
+      <button class="eye" onclick="toggleEye()">👁</button>
+    </div>
+    <div class="pw-err" id="pw-err"></div>
+    <button class="btn-ok" onclick="confirmPw()">ยืนยัน</button>
+    <button class="btn-cancel" onclick="closePw()">ยกเลิก</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxXGND-GiisTU1C3RBndyCOfhR9COqhnTi1X7NyvhdVnoZgLzvCoYIXbX0VkOm5b0U_Jg/exec';
+const PW = 'user268350';
+const FAIL_REASONS = ['ร้านปิด','ติดต่อไม่ได้','สินค้าไม่ตรง','คืนสินค้า','รถเสีย','อื่น ๆ'];
+
+/* ── storage ── */
+const ld = (k,d) => { try{return JSON.parse(localStorage.getItem(k))||d}catch{return d} };
+const sv = (k,v) => { try{localStorage.setItem(k,JSON.stringify(v))}catch{} };
+
+let plates  = ld('del_plates',[]);
+let drivers = ld('del_drivers',[]);
+let routes  = ld('del_routes',{});   // { 'YYYY-MM-DD': { plate: [shop,...], ... } }
+
+/* ── tab / auth ── */
+let pendingTab = null;
+let unlockedTabs = {};
+
+function switchTab(tab) {
+  const locked = ['admin','manage'];
+  if (locked.includes(tab) && !unlockedTabs[tab]) {
+    pendingTab = tab;
+    openPw(tab === 'admin' ? 'โหมดแอดมิน' : 'จัดการข้อมูล');
+    return;
+  }
+  ['driver','admin','manage'].forEach(t => {
+    document.getElementById('tab-'+t).classList.toggle('active', t===tab);
+    document.getElementById('page-'+t).classList.toggle('active', t===tab);
+  });
+  const badge = document.getElementById('mode-badge');
+  const sub   = document.getElementById('hdr-sub');
+  if (tab === 'driver') {
+    badge.style.display='none';
+    sub.textContent='โหมดคนขับรถ';
+  } else if (tab === 'admin') {
+    badge.style.display='';
+    badge.className='mode-badge admin';
+    badge.textContent='ADMIN';
+    sub.textContent='กำหนดเส้นทางประจำวัน';
+  } else {
+    badge.style.display='';
+    badge.className='mode-badge admin';
+    badge.textContent='ADMIN';
+    sub.textContent='จัดการทะเบียน/พนักงาน';
+  }
+}
+
+/* ── password ── */
+function openPw(label) {
+  document.getElementById('pw-title').textContent = label;
+  document.getElementById('pw-sub').textContent = 'กรุณากรอกรหัสผ่านแอดมิน';
+  document.getElementById('pw-input').value='';
+  document.getElementById('pw-err').textContent='';
+  document.getElementById('pw-input').classList.remove('err');
+  document.getElementById('pw-modal').classList.add('show');
+  setTimeout(()=>document.getElementById('pw-input').focus(),100);
+}
+function closePw() { document.getElementById('pw-modal').classList.remove('show'); }
+function confirmPw() {
+  const v = document.getElementById('pw-input').value;
+  if (v === PW) {
+    unlockedTabs[pendingTab] = true;
+    closePw();
+    switchTab(pendingTab);
+  } else {
+    document.getElementById('pw-input').classList.add('err');
+    document.getElementById('pw-err').textContent = 'รหัสผ่านไม่ถูกต้อง';
+    document.getElementById('pw-input').value='';
+    setTimeout(()=>document.getElementById('pw-input').focus(),50);
+  }
+}
+function toggleEye() {
+  const i = document.getElementById('pw-input');
+  i.type = i.type==='password'?'text':'password';
+}
+document.getElementById('pw-modal').addEventListener('click',function(e){if(e.target===this)closePw();});
+
+/* ── render selects ── */
+function renderSelects() {
+  const ps = document.getElementById('d-plate');
+  const cur = ps.value;
+  ps.innerHTML = '<option value="">-- เลือกทะเบียน --</option>';
+  plates.forEach(p => { const o=document.createElement('option'); o.value=p; o.textContent=p; if(p===cur)o.selected=true; ps.appendChild(o); });
+
+  const ds = document.getElementById('d-driver');
+  const cd = ds.value;
+  ds.innerHTML = '<option value="">-- เลือกพนักงาน --</option>';
+  drivers.forEach(d => { const o=document.createElement('option'); o.value=d; o.textContent=d; if(d===cd)o.selected=true; ds.appendChild(o); });
+}
+
+/* ── driver: load route ── */
+function loadRoute() {
+  const date  = document.getElementById('d-date').value;
+  const plate = document.getElementById('d-plate').value;
+  const container = document.getElementById('shop-container');
+  const mileDiv   = document.getElementById('mile-divider');
+  const mileSec   = document.getElementById('mile-section');
+
+  if (!plate || !date) {
+    container.innerHTML = '<div class="no-route">เลือกทะเบียนรถเพื่อดูรายการร้านที่ต้องส่งวันนี้</div>';
+    mileDiv.style.display='none'; mileSec.style.display='none';
+    return;
+  }
+  const shops = (routes[date] && routes[date][plate]) || [];
+  if (!shops.length) {
+    container.innerHTML = `<div class="no-route">ยังไม่มีเส้นทางสำหรับรถ <b>${plate}</b> วันที่ ${date}<br><small>กรุณาให้แอดมินกำหนดเส้นทางก่อน</small></div>`;
+    mileDiv.style.display='none'; mileSec.style.display='none';
+    return;
+  }
+
+  mileDiv.style.display=''; mileSec.style.display='';
+  document.getElementById('d-total').value = '';
+
+  container.innerHTML = `<div class="sec-lbl">รายการร้านค้า (${shops.length} ร้าน)</div>` +
+    shops.map((shop,i) => `
+    <div class="shop-row" id="sr-${i}">
+      <div class="sr-name">${i+1}. ${shop}</div>
+      <div class="sr-toggle">
+        <div class="sr-opt ok">
+          <input type="radio" name="res-${i}" id="ok-${i}" value="ok" onchange="onShopChange(${i},'ok')"/>
+          <label class="sr-btn" for="ok-${i}"><span class="dot"></span><span class="lbl">✓ ส่งสำเร็จ</span></label>
+        </div>
+        <div class="sr-opt fail">
+          <input type="radio" name="res-${i}" id="fail-${i}" value="fail" onchange="onShopChange(${i},'fail')"/>
+          <label class="sr-btn" for="fail-${i}"><span class="dot"></span><span class="lbl">✗ ไม่สำเร็จ</span></label>
+        </div>
+      </div>
+      <div class="sr-extra" id="extra-${i}">
+        <div class="field">
+          <label>ยอดเงิน (บาท)</label>
+          <div class="pfx-wrap">
+            <span class="pfx">฿</span>
+            <input type="number" id="amt-${i}" placeholder="0.00" min="0" step="0.01" oninput="calcTotal()"/>
+          </div>
+        </div>
+        <div id="fail-extra-${i}" style="display:none">
+          <div class="fail-reasons" id="chips-${i}">
+            ${FAIL_REASONS.map(r=>`<label class="chip" onclick="toggleChip(this)"><input type="checkbox" value="${r}"/>${r}</label>`).join('')}
+          </div>
+          <div class="field">
+            <label>รายละเอียดเพิ่มเติม</label>
+            <textarea id="note-${i}" placeholder="ระบุรายละเอียด (ถ้ามี)"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function onShopChange(i, val) {
+  const row   = document.getElementById(`sr-${i}`);
+  const extra = document.getElementById(`extra-${i}`);
+  const failX = document.getElementById(`fail-extra-${i}`);
+  row.className   = `shop-row done-${val}`;
+  extra.className = 'sr-extra show';
+  failX.style.display = val==='fail' ? '' : 'none';
+  calcTotal();
+}
+
+function calcTotal() {
+  const plate = document.getElementById('d-plate').value;
+  const date  = document.getElementById('d-date').value;
+  const shops = (routes[date]&&routes[date][plate])||[];
+  let sum = 0;
+  shops.forEach((_,i) => { const v=parseFloat(document.getElementById(`amt-${i}`)?.value||0); if(!isNaN(v))sum+=v; });
+  document.getElementById('d-total').value = sum.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function toggleChip(lbl) {
+  setTimeout(()=>{ const cb=lbl.querySelector('input'); lbl.classList.toggle('on',cb.checked); },0);
+}
+
+/* ── driver submit ── */
+async function submitDriver() {
+  const date   = document.getElementById('d-date').value;
+  const plate  = document.getElementById('d-plate').value;
+  const driver = document.getElementById('d-driver').value;
+  const odo    = document.getElementById('d-odo').value;
+
+  if (!date||!plate||!driver) { showToast('⚠️ กรุณากรอกข้อมูลให้ครบ'); return; }
+  const shops = (routes[date]&&routes[date][plate])||[];
+  if (!shops.length) { showToast('⚠️ ไม่มีรายการร้านค้า'); return; }
+
+  // collect shop results
+  const results = [];
+  for (let i=0;i<shops.length;i++) {
+    const res = document.querySelector(`input[name="res-${i}"]:checked`);
+    if (!res) { showToast(`⚠️ กรุณาเลือกผลการส่ง: ${shops[i]}`); return; }
+    const amt   = parseFloat(document.getElementById(`amt-${i}`)?.value||0);
+    const note  = document.getElementById(`note-${i}`)?.value.trim()||'';
+    const chips = [...document.querySelectorAll(`#chips-${i} input:checked`)].map(c=>c.value);
+    results.push({ shop:shops[i], result:res.value==='ok'?'ส่งสำเร็จ':'ไม่สำเร็จ', amount:isNaN(amt)?0:amt, reasons:chips.join(', '), note });
+  }
+  if (!odo) { showToast('⚠️ กรุณากรอกเลขไมล์สิ้นสุด'); return; }
+
+  const payload = { delivery_date:date, license_plate:plate, driver_name:driver, odometer_end:odo, shops:results };
+
+  const btn = document.getElementById('btn-driver-save');
+  btn.disabled=true; btn.textContent='กำลังบันทึก...';
+  try {
+    await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    showToast('✓ บันทึกลง Google Sheets เรียบร้อย');
+    setTimeout(clearDriver,1500);
+  } catch { showToast('❌ เกิดข้อผิดพลาด กรุณาลองใหม่'); }
+  finally {
+    btn.disabled=false;
+    btn.innerHTML='<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 8.5L6 12.5L14 4" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> บันทึกรายงาน';
+  }
+}
+
+function clearDriver() {
+  document.getElementById('d-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('d-plate').value='';
+  document.getElementById('d-driver').value='';
+  document.getElementById('d-odo').value='';
+  document.getElementById('shop-container').innerHTML='<div class="no-route">เลือกทะเบียนรถเพื่อดูรายการร้านที่ต้องส่งวันนี้</div>';
+  document.getElementById('mile-divider').style.display='none';
+  document.getElementById('mile-section').style.display='none';
+}
+
+/* ── admin: route builder ── */
+let routeCards = [];
+
+function addRouteCard() {
+  const id = Date.now();
+  routeCards.push({id, plate:'', shops:[]});
+  renderBuilder();
+}
+
+function renderBuilder() {
+  const el = document.getElementById('route-builder');
+  if (!routeCards.length) { el.innerHTML=''; return; }
+  el.innerHTML = routeCards.map((rc,idx) => `
+    <div class="route-card">
+      <div class="rc-head">
+        <div class="rc-num">${idx+1}</div>
+        <div class="rc-plate">
+          <select onchange="rcSetPlate(${rc.id},this.value)" style="border:none;background:transparent;font-size:14px;font-weight:700;color:var(--txt);outline:none;padding:0;cursor:pointer">
+            <option value="">-- เลือกทะเบียนรถ --</option>
+            ${plates.map(p=>`<option value="${p}" ${rc.plate===p?'selected':''}>${p}</option>`).join('')}
+          </select>
+        </div>
+        <button class="rc-del" onclick="rcDel(${rc.id})">✕</button>
+      </div>
+      <div class="shop-list" id="sl-${rc.id}">
+        ${rc.shops.length ? rc.shops.map((s,si)=>`
+          <div class="shop-item">
+            <span>${si+1}. ${s}</span>
+            <button class="shop-del" onclick="rcDelShop(${rc.id},${si})">✕</button>
+          </div>`).join('') : '<div style="font-size:13px;color:var(--lbl);padding:4px 0">ยังไม่มีร้านค้า</div>'}
+      </div>
+      <div class="shop-add-row">
+        <input type="text" id="si-${rc.id}" placeholder="ชื่อร้านค้า" onkeydown="if(event.key==='Enter')rcAddShop(${rc.id})"/>
+        <button class="btn-sm" onclick="rcAddShop(${rc.id})">+ เพิ่มร้าน</button>
+      </div>
+    </div>`).join('');
+}
+
+function rcSetPlate(id,val) { const rc=routeCards.find(r=>r.id===id); if(rc)rc.plate=val; }
+function rcDel(id) { routeCards=routeCards.filter(r=>r.id!==id); renderBuilder(); }
+function rcAddShop(id) {
+  const inp=document.getElementById('si-'+id);
+  const val=inp.value.trim();
+  if (!val) return;
+  const rc=routeCards.find(r=>r.id===id);
+  if (!rc) return;
+  if (rc.shops.includes(val)) { showToast('⚠️ มีร้านนี้แล้ว'); return; }
+  rc.shops.push(val);
+  inp.value='';
+  renderBuilder();
+  setTimeout(()=>document.getElementById('si-'+id)?.focus(),50);
+}
+function rcDelShop(id,si) { const rc=routeCards.find(r=>r.id===id); if(rc){rc.shops.splice(si,1);renderBuilder();} }
+
+function saveRoutes() {
+  const date = document.getElementById('a-date').value;
+  if (!date) { showToast('⚠️ กรุณาเลือกวันที่'); return; }
+  if (!routeCards.length) { showToast('⚠️ ยังไม่มีเส้นทาง'); return; }
+  for (const rc of routeCards) {
+    if (!rc.plate) { showToast('⚠️ กรุณาเลือกทะเบียนรถให้ครบ'); return; }
+    if (!rc.shops.length) { showToast(`⚠️ รถ ${rc.plate} ยังไม่มีร้านค้า`); return; }
+  }
+  if (!routes[date]) routes[date]={};
+  routeCards.forEach(rc => { routes[date][rc.plate]=rc.shops; });
+  sv('del_routes',routes);
+  showToast(`✓ บันทึกเส้นทางวันที่ ${date} เรียบร้อย`);
+}
+
+function clearAdmin() { routeCards=[]; renderBuilder(); document.getElementById('a-date').value=new Date().toISOString().split('T')[0]; }
+
+/* ── manage ── */
+function renderManage() {
+  const pl=document.getElementById('plate-list');
+  pl.innerHTML = plates.length ? plates.map((v,i)=>`<div class="item-row"><span>${v}</span><button class="btn-del" onclick="delPlate(${i})">✕</button></div>`).join('') : '<div class="empty">ยังไม่มีทะเบียนรถ</div>';
+  const dl=document.getElementById('driver-list');
+  dl.innerHTML = drivers.length ? drivers.map((v,i)=>`<div class="item-row"><span>${v}</span><button class="btn-del" onclick="delDriver(${i})">✕</button></div>`).join('') : '<div class="empty">ยังไม่มีพนักงาน</div>';
+}
+
+function addPlate() {
+  const v=document.getElementById('new-plate').value.trim();
+  if(!v){showToast('⚠️ กรุณากรอกทะเบียนรถ');return;}
+  if(plates.includes(v)){showToast('⚠️ มีทะเบียนนี้แล้ว');return;}
+  plates.push(v); sv('del_plates',plates);
+  document.getElementById('new-plate').value='';
+  renderManage(); renderSelects(); showToast('✓ เพิ่มทะเบียน '+v);
+}
+function delPlate(i) { const v=plates[i]; plates.splice(i,1); sv('del_plates',plates); renderManage(); renderSelects(); showToast('ลบทะเบียน '+v); }
+
+function addDriver() {
+  const v=document.getElementById('new-driver').value.trim();
+  if(!v){showToast('⚠️ กรุณากรอกชื่อพนักงาน');return;}
+  if(drivers.includes(v)){showToast('⚠️ มีชื่อนี้แล้ว');return;}
+  drivers.push(v); sv('del_drivers',drivers);
+  document.getElementById('new-driver').value='';
+  renderManage(); renderSelects(); showToast('✓ เพิ่มพนักงาน '+v);
+}
+function delDriver(i) { const v=drivers[i]; drivers.splice(i,1); sv('del_drivers',drivers); renderManage(); renderSelects(); showToast('ลบพนักงาน '+v); }
+
+document.getElementById('new-plate').addEventListener('keydown',e=>{if(e.key==='Enter')addPlate();});
+document.getElementById('new-driver').addEventListener('keydown',e=>{if(e.key==='Enter')addDriver();});
+
+/* ── toast ── */
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+/* ── init ── */
+document.getElementById('d-date').value = new Date().toISOString().split('T')[0];
+document.getElementById('a-date').value = new Date().toISOString().split('T')[0];
+renderSelects(); renderManage();
+</script>
+</body>
+</html>
